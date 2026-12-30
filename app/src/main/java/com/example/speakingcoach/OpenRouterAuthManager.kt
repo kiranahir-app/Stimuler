@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -12,6 +13,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.IOException
 import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -63,7 +65,7 @@ class OpenRouterAuthManager {
             // 4. Wait for OpenRouter to redirect back with ?code=...
             val socket = serverSocket.accept()
             val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-            val requestLine = reader.readLine().orEmpty() // e.g. "GET /callback?code=xyz HTTP/1.1"
+            val requestLine = reader.readLine().orEmpty()
 
             val html = """
                 <html><body style="font-family:sans-serif;text-align:center;padding:40px;">
@@ -80,7 +82,7 @@ class OpenRouterAuthManager {
             val code = Uri.parse("http://127.0.0.1$path").getQueryParameter("code")
                 ?: return@withContext Result.failure(Exception("Authorization cancelled or missing code."))
 
-            // 5. Exchange the code for the user's OpenRouter API key
+            // 5. Exchange the code for the user's OpenRouter API key (with retry)
             val payload = JSONObject().apply {
                 put("code", code)
                 put("code_verifier", codeVerifier)
@@ -93,17 +95,30 @@ class OpenRouterAuthManager {
                 .post(payload.toString().toRequestBody("application/json".toMediaType()))
                 .build()
 
-            client.newCall(exchangeRequest).execute().use { res ->
-                val body = res.body?.string().orEmpty()
-                if (!res.isSuccessful) {
-                    return@withContext Result.failure(Exception("Auth exchange failed (${res.code}): $body"))
+            var lastError: Exception? = null
+            for (attempt in 1..5) {
+                try {
+                    client.newCall(exchangeRequest).execute().use { res ->
+                        val body = res.body?.string().orEmpty()
+                        if (!res.isSuccessful) {
+                            return@withContext Result.failure(
+                                Exception("Auth exchange failed (${res.code}): $body")
+                            )
+                        }
+                        val apiKey = JSONObject(body).optString("key", "")
+                        if (apiKey.isBlank()) {
+                            return@withContext Result.failure(
+                                Exception("No API key returned by OpenRouter.")
+                            )
+                        }
+                        return@withContext Result.success(apiKey)
+                    }
+                } catch (e: IOException) {
+                    lastError = e
+                    delay(2000)
                 }
-                val apiKey = JSONObject(body).optString("key", "")
-                if (apiKey.isBlank()) {
-                    return@withContext Result.failure(Exception("No API key returned by OpenRouter."))
-                }
-                Result.success(apiKey)
             }
+            Result.failure(lastError ?: Exception("Network error during key exchange."))
         } catch (e: Exception) {
             Result.failure(e)
         } finally {
