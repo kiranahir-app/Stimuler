@@ -32,15 +32,15 @@ fun SpeakingCoachScreen() {
     val context = LocalContext.current
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    // Replace with your actual VoiceLoop class/constructor
-    val voiceLoop = remember { VoiceLoop(context) }
+    // Replace with your actual VoiceLoopManager class/constructor
+    val VoiceLoopManager = remember { VoiceLoopManager(context) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (isGranted) {
             errorMessage = null
-            voiceLoop.startLoop()
+            VoiceLoopManager.startLoop()
         } else {
             errorMessage = "Microphone permission is required."
         }
@@ -55,7 +55,7 @@ fun SpeakingCoachScreen() {
 
             if (hasPermission) {
                 errorMessage = null
-                voiceLoop.startLoop()
+                VoiceLoopManager.startLoop()
             } else {
                 permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
