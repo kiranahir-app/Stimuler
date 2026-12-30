@@ -1,30 +1,70 @@
+package com.example.speakingcoach
+
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 
-val permissionLauncher = rememberLauncherForActivityResult(
-    contract = ActivityResultContracts.RequestPermission()
-) { isGranted ->
-    if (isGranted) {
-        voiceLoop.startLoop()
-    } else {
-        errorMessage = "Microphone permission is required."
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            SpeakingCoachScreen()
+        }
     }
 }
 
-Button(onClick = {
-    val hasPermission = ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.RECORD_AUDIO
-    ) == PackageManager.PERMISSION_GRANTED
+@Composable
+fun SpeakingCoachScreen() {
+    val context = LocalContext.current
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    if (hasPermission) {
-        voiceLoop.startLoop()
-    } else {
-        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    // Replace with your actual VoiceLoop class/constructor
+    val voiceLoop = remember { VoiceLoop(context) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            errorMessage = null
+            voiceLoop.startLoop()
+        } else {
+            errorMessage = "Microphone permission is required."
+        }
     }
-}) {
-    Text("Start Speaking")
+
+    Column {
+        Button(onClick = {
+            val hasPermission = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (hasPermission) {
+                errorMessage = null
+                voiceLoop.startLoop()
+            } else {
+                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }) {
+            Text("Start Speaking")
+        }
+
+        errorMessage?.let { message ->
+            Text(text = message)
+        }
+    }
 }
