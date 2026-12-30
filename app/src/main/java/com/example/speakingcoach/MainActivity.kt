@@ -1,3 +1,9 @@
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+
 val permissionLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.RequestPermission()
 ) { isGranted ->
@@ -9,11 +15,12 @@ val permissionLauncher = rememberLauncherForActivityResult(
 }
 
 Button(onClick = {
-    val hasMic = ContextCompat.checkSelfPermission(
+    val hasPermission = ContextCompat.checkSelfPermission(
         context,
         Manifest.permission.RECORD_AUDIO
     ) == PackageManager.PERMISSION_GRANTED
-    if (hasMic) {
+
+    if (hasPermission) {
         voiceLoop.startLoop()
     } else {
         permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
