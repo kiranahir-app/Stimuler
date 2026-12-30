@@ -31,8 +31,11 @@ jobs:
             gradle assembleDebug
           fi
 
+      - name: Rename APK to stimuler.apk
+        run: mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/stimuler.apk
+
       - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/stimuler.apk
+          archive: false
